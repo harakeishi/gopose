@@ -2,9 +2,11 @@
 
 The initial [Design IR](../design/port-detection.yaml) covers system port detection, conflict identification, and the CLI conflict table. It records the netstat formats and parser behavior that reviewers should check. The entries are proposed for maintainer review.
 
+The parser and conflict detector have separate component records because they own different requirements and the detector uses the system port list. A requirement may link directly to an implementation reference when a single implementation owns that behavior, as with the CLI conflict table. The command that passes detection results to the presenter is outside the initial corpus. For detection changes that could affect what users see, also review the CLI output and its end-to-end test.
+
 ## Try the review locally
 
-Use an authenticated GitHub CLI account with read access to the digo repository, Go 1.22 or newer, and a Unix environment. From the gopose checkout, build the binaries from the pinned digo revision.
+Use an authenticated GitHub CLI account with read access to the digo repository, Go 1.22 or newer, and a Unix environment. From the gopose checkout, build the binaries from the pinned digo revision. Contributors without digo access can skip the digo commands. A maintainer can run the checks during PR review.
 
 ```bash
 scratch=$(mktemp -d)
@@ -36,6 +38,8 @@ git diff --name-only --no-renames -z "$BASE"...HEAD -- > "$scratch/paths"
 ```
 
 A change to any tracked evidence file can trigger a stale-hash error during validation. Use the review report to find what cites that file before refreshing its fingerprint, even if the original quote still matches. Keep existing IDs for the same design concepts, update the affected quotes and locations, and validate again. Use the actual test results to verify behavior. AI can draft changes.
+
+When finished, delete the temporary checkout and reports in the directory printed by `printf "%s\n" "$scratch"`.
 
 ## Approve design claims
 
