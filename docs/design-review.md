@@ -35,4 +35,8 @@ git diff --name-only --no-renames -z "$BASE"...HEAD -- > "$scratch/paths"
   --changed-list "$scratch/paths" --root . --code-root . --format markdown
 ```
 
-A change to any tracked evidence file can trigger a stale-hash error during validation. Use the review report to find what cites that file before refreshing its fingerprint, even if the original quote still matches. Keep existing IDs for the same design concepts, update the affected quotes and locations, and validate again. Use the actual test results to verify behavior. AI can draft changes, and maintainers decide which design claims to approve.
+A change to any tracked evidence file can trigger a stale-hash error during validation. Use the review report to find what cites that file before refreshing its fingerprint, even if the original quote still matches. Keep existing IDs for the same design concepts, update the affected quotes and locations, and validate again. Use the actual test results to verify behavior. AI can draft changes.
+
+## Approve design claims
+
+Keep new or substantively changed entries at `status: proposed` until a maintainer explicitly approves the specific item or relationship in PR review. Before approving, check that the source supports the claim, the implementation reference points to the intended responsibility, and any behavior relied on is covered by relevant tests or other verification. Once approved, set `status: accepted`. Keep `basis: inferred` when the relationship was inferred. Acceptance records a design decision. Implementation and test results are verified separately.
