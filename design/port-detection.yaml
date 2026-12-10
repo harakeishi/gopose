@@ -1,0 +1,164 @@
+apiVersion: digo.dev/v1alpha1
+kind: Design
+metadata:
+  project: gopose
+sources:
+  - id: doc:design
+    path: DESIGN.md
+    sha256: 4bb31275ec7ca30a4e78754bac2f7e019662e16a090fb834769183d220cb4a48
+  - id: doc:parser
+    path: internal/scanner/netstat.go
+    sha256: d7efd65777a33f6f960a596658c1bcf3eccf094cf3a2cc4a2916267b5d04d89c
+  - id: doc:parser-tests
+    path: internal/scanner/netstat_test.go
+    sha256: be669ba171121ace5d9ef72560c9ffb28a2c684b3230379e34a27128d75ed6e6
+  - id: doc:cli-tests
+    path: testdata/gopose/gopose_e2e_test.yml
+    sha256: 5d2930de5791eef10d74f192034dfdf8e64a36c4106902f21bbfe77b333c2561
+entities:
+  - id: component:port-detector
+    kind: Component
+    name: "System port detection"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:design
+        locator: "設計書 / ポートスキャン関連"
+        quote: "PortDetector: システムの使用中ポート検出"
+  - id: requirement:detect-port-conflicts
+    kind: Requirement
+    name: "Identify conflicts with ports already in use"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:design
+        locator: "設計書 / 3.2.1 ポート衝突検出"
+        quote: "衝突ポートの特定"
+  - id: implementation:netstat-parser
+    kind: ImplementationRef
+    name: "netstat output parser"
+    status: proposed
+    basis: explicit
+    attributes:
+      path: internal/scanner/netstat.go
+      symbol: NetstatPortDetector.parseNetstatOutput
+    evidence:
+      - source: doc:parser
+        locator: "NetstatPortDetector.parseNetstatOutput"
+        quote: "func (n *NetstatPortDetector) parseNetstatOutput"
+  - id: constraint:unique-ports
+    kind: Constraint
+    name: "Report a detected port number once"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / duplicate ports"
+        quote: "multiple LISTEN lines with duplicate are deduplicated"
+  - id: constraint:listen-lines
+    kind: Constraint
+    name: "Filter out non-LISTEN lines"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / non-LISTEN lines"
+        quote: "linux format ignores non-LISTEN and keeps LISTEN port only"
+  - id: constraint:bsd-format
+    kind: Constraint
+    name: "Keep BSD dot-separated netstat ports working"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:parser
+        locator: "netstatListenRegexBSD"
+        quote: "macOS/BSD系のnetstat出力形式"
+  - id: constraint:linux-format
+    kind: Constraint
+    name: "Parse Linux IPv4 and IPv6 listening ports"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / Linux IPv4 and IPv6"
+        quote: "linux netstat format parses ipv4 and ipv6 LISTEN lines"
+  - id: requirement:cli-conflict-output
+    kind: Requirement
+    name: "Check that a CLI conflict is reported in the end-to-end test"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:cli-tests
+        locator: "Port conflict resolution works / assertion"
+        quote: "grep -q \"Port Conflicts:\""
+relations:
+  - id: relation:port-detector-detect-port-conflicts
+    type: implements
+    from: component:port-detector
+    to: requirement:detect-port-conflicts
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:design
+        locator: "設計書 / 3.2.1 ポート衝突検出"
+        quote: "衝突ポートの特定"
+  - id: relation:port-detector-netstat-parser
+    type: implemented_by
+    from: component:port-detector
+    to: implementation:netstat-parser
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:parser
+        locator: "NetstatPortDetector.parseNetstatOutput"
+        quote: "func (n *NetstatPortDetector) parseNetstatOutput"
+  - id: relation:port-detector-unique-ports
+    type: constrained_by
+    from: component:port-detector
+    to: constraint:unique-ports
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / duplicate ports"
+        quote: "multiple LISTEN lines with duplicate are deduplicated"
+  - id: relation:port-detector-listen-lines
+    type: constrained_by
+    from: component:port-detector
+    to: constraint:listen-lines
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / non-LISTEN lines"
+        quote: "linux format ignores non-LISTEN and keeps LISTEN port only"
+  - id: relation:port-detector-bsd-format
+    type: constrained_by
+    from: component:port-detector
+    to: constraint:bsd-format
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:parser
+        locator: "netstatListenRegexBSD"
+        quote: "macOS/BSD系のnetstat出力形式"
+  - id: relation:port-detector-linux-format
+    type: constrained_by
+    from: component:port-detector
+    to: constraint:linux-format
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / Linux IPv4 and IPv6"
+        quote: "linux netstat format parses ipv4 and ipv6 LISTEN lines"
+  - id: relation:port-detector-cli-conflict-output
+    type: implements
+    from: component:port-detector
+    to: requirement:cli-conflict-output
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:cli-tests
+        locator: "Port conflict resolution works / assertion"
+        quote: "grep -q \"Port Conflicts:\""
