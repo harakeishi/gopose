@@ -15,6 +15,12 @@ sources:
   - id: doc:cli-tests
     path: testdata/gopose/gopose_e2e_test.yml
     sha256: 5d2930de5791eef10d74f192034dfdf8e64a36c4106902f21bbfe77b333c2561
+  - id: doc:conflict-detector
+    path: internal/scanner/unified_detector.go
+    sha256: 4fd9e0d177f6df9b940cf2109c790c14e0cfd44dc9cc3022cb41938d6d5e4b9a
+  - id: doc:table-presenter
+    path: internal/presenter/table.go
+    sha256: 9c2389c2dc22ef719e0fee13f58527d795c768b6634cf02d4317c8a53f44a8fe
 entities:
   - id: component:port-detector
     kind: Component
@@ -25,6 +31,15 @@ entities:
       - source: doc:design
         locator: "設計書 / ポートスキャン関連"
         quote: "PortDetector: システムの使用中ポート検出"
+  - id: requirement:list-used-ports
+    kind: Requirement
+    name: "List system ports already in use"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:design
+        locator: "設計書 / 3.2.1 ポート衝突検出"
+        quote: "システムの使用中ポート一覧取得"
   - id: requirement:detect-port-conflicts
     kind: Requirement
     name: "Identify conflicts with ports already in use"
@@ -53,8 +68,11 @@ entities:
     basis: explicit
     evidence:
       - source: doc:parser-tests
-        locator: "TestParseNetstatOutput / duplicate ports"
+        locator: "TestParseNetstatOutput / multiple LISTEN lines with duplicate are deduplicated"
         quote: "multiple LISTEN lines with duplicate are deduplicated"
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / linux netstat format parses ipv4 and ipv6 LISTEN lines"
+        quote: "expectedPorts: []int{11211}"
   - id: constraint:listen-lines
     kind: Constraint
     name: "Filter out non-LISTEN lines"
@@ -62,8 +80,11 @@ entities:
     basis: explicit
     evidence:
       - source: doc:parser-tests
-        locator: "TestParseNetstatOutput / non-LISTEN lines"
+        locator: "TestParseNetstatOutput / linux format ignores non-LISTEN and keeps LISTEN port only"
         quote: "linux format ignores non-LISTEN and keeps LISTEN port only"
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / ignore non-LISTEN lines like ESTABLISHED and TIME_WAIT"
+        quote: "ignore non-LISTEN lines like ESTABLISHED and TIME_WAIT"
   - id: constraint:bsd-format
     kind: Constraint
     name: "Keep BSD dot-separated netstat ports working"
@@ -73,6 +94,9 @@ entities:
       - source: doc:parser
         locator: "netstatListenRegexBSD"
         quote: "macOS/BSD系のnetstat出力形式"
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / single tcp LISTEN line extracts correct port"
+        quote: "single tcp LISTEN line extracts correct port"
   - id: constraint:linux-format
     kind: Constraint
     name: "Parse Linux IPv4 and IPv6 listening ports"
@@ -80,21 +104,64 @@ entities:
     basis: explicit
     evidence:
       - source: doc:parser-tests
-        locator: "TestParseNetstatOutput / Linux IPv4 and IPv6"
+        locator: "TestParseNetstatOutput / linux netstat format parses ipv4 and ipv6 LISTEN lines"
         quote: "linux netstat format parses ipv4 and ipv6 LISTEN lines"
   - id: requirement:cli-conflict-output
     kind: Requirement
-    name: "Check that a CLI conflict is reported in the end-to-end test"
+    name: "Display port conflict results in the CLI"
     status: proposed
     basis: explicit
     evidence:
       - source: doc:cli-tests
         locator: "Port conflict resolution works / assertion"
         quote: "grep -q \"Port Conflicts:\""
+  - id: component:conflict-detector
+    kind: Component
+    name: "Port conflict detection"
+    status: proposed
+    basis: explicit
+    evidence:
+      - source: doc:conflict-detector
+        locator: "UnifiedConflictDetectorImpl.DetectPortConflicts"
+        quote: "DetectPortConflicts はポート衝突検知を実行します。"
+  - id: implementation:conflict-detector
+    kind: ImplementationRef
+    name: "Compare configured and used ports"
+    status: proposed
+    basis: explicit
+    attributes:
+      path: internal/scanner/unified_detector.go
+      symbol: UnifiedConflictDetectorImpl.DetectPortConflicts
+    evidence:
+      - source: doc:conflict-detector
+        locator: "UnifiedConflictDetectorImpl.DetectPortConflicts"
+        quote: "func (u *UnifiedConflictDetectorImpl) DetectPortConflicts"
+  - id: implementation:conflict-presenter
+    kind: ImplementationRef
+    name: "Render the port conflict table"
+    status: proposed
+    basis: explicit
+    attributes:
+      path: internal/presenter/table.go
+      symbol: TablePresenter.PortConflicts
+    evidence:
+      - source: doc:table-presenter
+        locator: "TablePresenter.PortConflicts"
+        quote: "fmt.Fprintln(p.w, \"Port Conflicts:\")"
 relations:
-  - id: relation:port-detector-detect-port-conflicts
+  - id: relation:port-detector-list-used-ports
     type: implements
     from: component:port-detector
+    to: requirement:list-used-ports
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:design
+        locator: "設計書 / 3.2.1 ポート衝突検出"
+        quote: "システムの使用中ポート一覧取得"
+  - id: relation:conflict-detector-detect-port-conflicts
+    type: implements
+    from: component:conflict-detector
     to: requirement:detect-port-conflicts
     status: proposed
     basis: inferred
@@ -102,6 +169,26 @@ relations:
       - source: doc:design
         locator: "設計書 / 3.2.1 ポート衝突検出"
         quote: "衝突ポートの特定"
+  - id: relation:conflict-detector-implementation
+    type: implemented_by
+    from: component:conflict-detector
+    to: implementation:conflict-detector
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:conflict-detector
+        locator: "UnifiedConflictDetectorImpl.DetectPortConflicts"
+        quote: "func (u *UnifiedConflictDetectorImpl) DetectPortConflicts"
+  - id: relation:conflict-detector-uses-port-detector
+    type: uses
+    from: component:conflict-detector
+    to: component:port-detector
+    status: proposed
+    basis: inferred
+    evidence:
+      - source: doc:conflict-detector
+        locator: "UnifiedConflictDetectorImpl.DetectPortConflicts"
+        quote: "usedPorts, err := u.portDetector.DetectUsedPorts(ctx)"
   - id: relation:port-detector-netstat-parser
     type: implemented_by
     from: component:port-detector
@@ -120,8 +207,11 @@ relations:
     basis: inferred
     evidence:
       - source: doc:parser-tests
-        locator: "TestParseNetstatOutput / duplicate ports"
+        locator: "TestParseNetstatOutput / multiple LISTEN lines with duplicate are deduplicated"
         quote: "multiple LISTEN lines with duplicate are deduplicated"
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / linux netstat format parses ipv4 and ipv6 LISTEN lines"
+        quote: "expectedPorts: []int{11211}"
   - id: relation:port-detector-listen-lines
     type: constrained_by
     from: component:port-detector
@@ -130,8 +220,11 @@ relations:
     basis: inferred
     evidence:
       - source: doc:parser-tests
-        locator: "TestParseNetstatOutput / non-LISTEN lines"
+        locator: "TestParseNetstatOutput / linux format ignores non-LISTEN and keeps LISTEN port only"
         quote: "linux format ignores non-LISTEN and keeps LISTEN port only"
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / ignore non-LISTEN lines like ESTABLISHED and TIME_WAIT"
+        quote: "ignore non-LISTEN lines like ESTABLISHED and TIME_WAIT"
   - id: relation:port-detector-bsd-format
     type: constrained_by
     from: component:port-detector
@@ -142,6 +235,9 @@ relations:
       - source: doc:parser
         locator: "netstatListenRegexBSD"
         quote: "macOS/BSD系のnetstat出力形式"
+      - source: doc:parser-tests
+        locator: "TestParseNetstatOutput / single tcp LISTEN line extracts correct port"
+        quote: "single tcp LISTEN line extracts correct port"
   - id: relation:port-detector-linux-format
     type: constrained_by
     from: component:port-detector
@@ -150,15 +246,15 @@ relations:
     basis: inferred
     evidence:
       - source: doc:parser-tests
-        locator: "TestParseNetstatOutput / Linux IPv4 and IPv6"
+        locator: "TestParseNetstatOutput / linux netstat format parses ipv4 and ipv6 LISTEN lines"
         quote: "linux netstat format parses ipv4 and ipv6 LISTEN lines"
-  - id: relation:port-detector-cli-conflict-output
-    type: implements
-    from: component:port-detector
-    to: requirement:cli-conflict-output
+  - id: relation:cli-conflict-output-presenter
+    type: implemented_by
+    from: requirement:cli-conflict-output
+    to: implementation:conflict-presenter
     status: proposed
     basis: inferred
     evidence:
-      - source: doc:cli-tests
-        locator: "Port conflict resolution works / assertion"
-        quote: "grep -q \"Port Conflicts:\""
+      - source: doc:table-presenter
+        locator: "TablePresenter.PortConflicts"
+        quote: "fmt.Fprintln(p.w, \"Port Conflicts:\")"

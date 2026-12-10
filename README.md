@@ -137,7 +137,7 @@ See [Configuration Reference](docs/configuration.md) for all options.
 | [Configuration Reference](docs/configuration.md) | Full `.gopose.yaml` options |
 | [Reserved Ports](docs/reserved-ports.md) | Port reservation behavior and examples |
 | [Network Conflict Avoidance](docs/network-conflict.md) | Subnet conflict resolution details |
-| [Design review with digo](docs/design-review.md) | Review port detection changes against recorded requirements and tests |
+| [Design Review with digo](docs/design-review.md) | Review port detection changes against recorded requirements and tests |
 
 ## Contributing
 
